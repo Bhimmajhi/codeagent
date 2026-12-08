@@ -11,6 +11,7 @@ const P={
  xai:{n:"xAI",u:"https://api.x.ai/v1",m:"grok-4"},
  custom:{n:"Custom (OpenAI-compatible)",u:"",m:""}
 };
+const MAXTOK=65536; /* largest output the app asks for; the provider may cap it lower */
 let S={prov:"openrouter",cfg:{},sys:"",sbx:{url:"",token:""}},hist=[],ctl=null,tm=0,synced=new Map();
 try{Object.assign(S,JSON.parse(localStorage.getItem("ca1")||"{}"))}catch(e){}
 if(!P[S.prov])S.prov="anthropic";
@@ -42,6 +43,10 @@ function md(t){
  flush();return o.join("")
 }
 function hi(){if(!C().key)sys("Add an API key to start: type /key or tap the status line above.")}
+/* keeps the screen awake while a reply is running, so a locked screen does not cut the stream */
+let wakeLk=null;
+async function keepAwake(on){try{if(on){if(!wakeLk)wakeLk=await navigator.wakeLock.request("screen")}else if(wakeLk){const x=wakeLk;wakeLk=null;await x.release()}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&ctl)keepAwake(true)});
 function busy(on){const b=$("#go"),e=$("#spin");b.textContent=on?"■":"↵";b.setAttribute("aria-label",on?"Stop":"Send");clearInterval(tm);if(!on){e.textContent="";return}
  const g=["✻","✽","✶","✳","✢"],t0=Date.now();let i=0;
  const f=()=>{e.textContent=g[i++%5]+" Working… "+Math.floor((Date.now()-t0)/1000)+"s"};f();tm=setInterval(f,300)}
@@ -65,12 +70,12 @@ async function send(txt,shown,depth,sel){let nxt=[],webs=[],jobs=[],shells=[],pu
  hist.push({role:"user",content:txt});if(shown!==false)add("u",esc(shown||txt));const sk=(await sel)||NOSK;if(!depth){if(sk.names.length)sys("Skill: "+sk.names.join(", "));if(sk.missing.length)sys("Could not load skill: "+sk.missing.join(", "),1)}const sy=sysFull(txt,sk);
  const out=add("a","");let acc="",raf=0;
  const draw=()=>{raf=0;out.innerHTML=md(acc);scr()};
- ctl=new AbortController();busy(1);
+ ctl=new AbortController();busy(1);keepAwake(true);
  try{
   /* Direct call from the device to the provider, using the key stored on this device. */
   const u=c.url.replace(/\/+$/ ,"")+(an?"/v1/messages":"/chat/completions"),h={"Content-Type":"application/json"},m=ctxHist();let b;
-  if(an){h["x-api-key"]=c.key;h["anthropic-version"]="2023-06-01";h["anthropic-dangerous-direct-browser-access"]="true";b={model:c.model,max_tokens:8192,stream:true,messages:m,system:sy}}
-  else{h.Authorization="Bearer "+c.key;b={model:c.model,stream:true,max_tokens:8192,messages:[{role:"system",content:sy}].concat(m)}}
+  if(an){h["x-api-key"]=c.key;h["anthropic-version"]="2023-06-01";h["anthropic-dangerous-direct-browser-access"]="true";b={model:c.model,max_tokens:MAXTOK,stream:true,messages:m,system:sy}}
+  else{h.Authorization="Bearer "+c.key;b={model:c.model,stream:true,max_tokens:MAXTOK,messages:[{role:"system",content:sy}].concat(m)}}
   const r=await fetch(u,{method:"POST",headers:h,body:JSON.stringify(b),signal:ctl.signal});
   if(!r.ok){let e=await r.text();try{const j=JSON.parse(e);e=(j.error&&(j.error.message||j.error))||j.message||e}catch(x){}throw new Error(r.status+" "+(typeof e==="string"?e:JSON.stringify(e)))}
   await rd(r,an,t=>{acc+=t;if(!raf)raf=requestAnimationFrame(draw)});draw();hist.push({role:"assistant",content:acc||"(empty)"});
@@ -86,7 +91,7 @@ async function send(txt,shown,depth,sel){let nxt=[],webs=[],jobs=[],shells=[],pu
   if(acc){draw();hist.push({role:"assistant",content:acc})}else{out.remove();hist.pop()}
   sys(ab?"Interrupted.":(e instanceof TypeError?"Network error. Check the internet connection, the Base URL, or try another provider in settings.":e.message),!ab);
   got=[];nxt=[];
- }finally{busy(0);ctl=null}
+ }finally{busy(0);ctl=null;keepAwake(false)}
  if(!nxt.length&&!got.length)return;
  if((depth||0)>=3){sys("Stopped after 3 automatic follow-up rounds.",1);return}
  let msg="";

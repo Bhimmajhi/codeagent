@@ -95,3 +95,8 @@ Shell commands ab `sandbox/` server ke zariye chalte hain (neeche dekhein).
 3. AI ab ```` ```shell ```` block mein commands de sakta hai; project files apne aap sandbox mein copy hoti hain. Sandbox mein bani file project mein laane ke liye AI ```` ```pull ```` block use karta hai.
 
 Security: token hi login hai. Server ko HTTPS par chalayein. Sandbox ko host system se alag rakhein (Docker mein host folders ya Docker socket mount na karein).
+
+## v14: lamba jawab aur screen
+
+- Output limit 65536 tokens (`MAXTOK` in `www/script.js`). Asli limit provider/model ki maximum par depend karti hai.
+- Jawab chalte waqt screen band nahi hoti (Screen Wake Lock). Screen lock hone par Android WebView stream rok deta hai, isliye jawab ke dauran screen on rakhein.
