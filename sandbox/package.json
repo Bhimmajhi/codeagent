@@ -1,0 +1,9 @@
+{
+  "name": "codeagent-sandbox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shell sandbox API for the Code Agent app. No dependencies.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "license": "ISC"
+}

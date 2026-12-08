@@ -74,3 +74,24 @@ Note: iOS build sirf Mac par hota hai. Windows ya Linux par iOS app compile nahi
 - **Terminal, npm install, build, test:** ye app ke andar nahi chalte (pehle wale web version jaise). Iske liye alag sandbox service chahiye.
 - **CORS:** kuch providers browser/app se direct calls block kar sakte hain. App mein CapacitorHttp on hone se zyadatar cases chalne chahiye. Agar koi provider fail ho, to dusra provider chunein.
 - Web version (GitHub Pages) ab bina Worker ke chalega, lekin browser-based CORS ki wajah se kuch providers wahan kaam na karein. Native app zyada reliable hai.
+
+## Naye capabilities (v12)
+
+AI ab ye kaam app ke andar kar sakta hai (sab client-side, bina server ke):
+
+- **Binary files banana** — ```` ```binary:images/logo.png ```` block mein base64 likhne par exact bytes save hote hain (ZIP download mein bhi jaate hain).
+- **Internet se web pages padhna** — ```` ```web ```` block mein https URL (5 tak). HTTP/HTTPS hi allowed hai. Native app mein CapacitorHttp ki wajah se CORS ki dikkat nahi hoti.
+- **JavaScript run karna** — ```` ```run:js ```` block Web Worker mein chalta hai: 5 second ki limit, aur API key/localStorage tak pahunch nahi hoti. Random numbers aur calculations isi se hote hain.
+- **Current date aur time** — system prompt mein device ka time bheja jaata hai.
+
+Shell commands ab `sandbox/` server ke zariye chalte hain (neeche dekhein).
+
+## Sandbox server (shell commands)
+
+`sandbox/` folder mein ek chhota server hai jo Docker container mein shell commands chalata hai: bash, git, python, npm, builds, local servers, psql/sqlite, aur Chromium (Playwright) browser testing ke liye.
+
+1. `sandbox/` ko kisi bhi container host par deploy karein (`sandbox/README.md` dekhein). `SANDBOX_TOKEN` ek lamba random string ho.
+2. App mein Settings → **Sandbox URL** aur **Sandbox token** bhareiN.
+3. AI ab ```` ```shell ```` block mein commands de sakta hai; project files apne aap sandbox mein copy hoti hain. Sandbox mein bani file project mein laane ke liye AI ```` ```pull ```` block use karta hai.
+
+Security: token hi login hai. Server ko HTTPS par chalayein. Sandbox ko host system se alag rakhein (Docker mein host folders ya Docker socket mount na karein).

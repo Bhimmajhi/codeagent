@@ -198,7 +198,12 @@
     "```",
     "Use a longer fence (four backticks) if the content contains triple backticks. To delete a file, use a block with info string delete:<path> and an empty body. Use forward slashes; no leading slash and no \"..\". Explain the changes briefly outside the blocks.",
     "If you need a file that is not in the context, reply with a fenced block with info string read that lists one path per line, and nothing else. The website sends those files in its next message.",
-    "For questions and short snippets, use normal code blocks without file:, edit: or read:. You cannot run code or reach the network, so never claim you tested something."
+    "To create a binary file (PNG, JPG, PDF, ZIP, font, audio, etc.), output a fenced block with info string binary:<relative path> whose body is the file's bytes encoded as base64 text (no line-length limit needed). The website decodes it and stores the exact bytes.",
+    "To read web pages, output a fenced block with info string web containing one https:// URL per line and nothing else (up to 5). The website fetches them and sends the text back in its next message.",
+    "To run JavaScript, output a fenced block with info string run:js. It runs synchronously in a sandboxed iframe that cannot see the user's API key, project files or storage; console.log output is sent back in the next message. Use it for calculations, random numbers, and checking logic. Only synchronous code is supported.",
+    "If the user has connected a sandbox, you can also run shell commands in a Linux container: output a fenced block with info string shell whose body is a bash script. It runs in the project folder; the project is copied to the sandbox automatically before each run. You get the exit code and output in the next message. Tools there: bash, git, curl, python3/pip, node/npm, build-essential, sqlite3, psql, redis-cli, and Chromium through Playwright (require('playwright') works in node). Commands time out after 120 seconds unless you say otherwise on the first line as '# timeout: N'. For a server that must keep running, start it in the background and redirect its output, e.g. nohup node server.js > server.log 2>&1 &, then check the log in a later shell block.",
+    "To copy a file the sandbox created (a build output, image, PDF, report) into the project, output a fenced block with info string pull and one path per line. The file is added to the project and sent back in the next message.",
+    "If no sandbox is connected, you cannot run shell commands, npm, Python, builds, servers or databases. For questions and short snippets, use normal code blocks without file:, edit:, binary:, read:, web:, run: or shell: info strings. Never claim you ran or tested something unless a tool result shows it."
   ].join("\n");
 
   function snapshot(budget, query) {
@@ -252,8 +257,11 @@
   function fileInfo(info) {
     info = String(info || "").trim();
     var unq = function (s) { return s.replace(/^["'`]+|["'`,;]+$/g, ""); };
-    var m = info.match(/^(?:[\w+#.-]+\s+)?(file|delete|edit)\s*[:=]\s*(\S+)/i);
-    if (m) { var p = unq(m[2]); return p ? { op: m[1].toLowerCase() === "delete" ? "delete" : m[1].toLowerCase() === "edit" ? "edit" : "put", path: p } : null; }
+    var m = info.match(/^(?:[\w+#.-]+\s+)?(file|delete|edit|binary)\s*[:=]\s*(\S+)/i);
+    if (m) {
+      var p = unq(m[2]), k = m[1].toLowerCase();
+      return p ? { op: k === "delete" ? "delete" : k === "edit" ? "edit" : k === "binary" ? "binary" : "put", path: p } : null;
+    }
     m = info.match(/^[\w+#-]+:([^\s:]*\.[A-Za-z0-9]+)$/);          // e.g. ```js:src/app.js
     return m ? { op: "put", path: unq(m[1]) } : null;
   }
@@ -290,11 +298,14 @@
         return;
       }
       if (e.op === "edit") { var nx = editFile(p, e.content, r); if (nx === null) return; e = { op: "put", path: e.path, content: nx }; }
-      var b = enc.encode(e.content), had = ws.files.get(p);
+      var b, had = ws.files.get(p);
+      if (e.op === "binary") {   // body is base64 text; the stored file is the raw bytes
+        try { b = b64(e.content); } catch (x) { r.skipped.push(p + " (binary: body is not valid base64)"); return; }
+      } else b = enc.encode(e.content);
       if (b.length > MAX_PUT) { r.skipped.push(p + " (file too large)"); return; }
       if (!had && ws.files.size >= MAX_FILES) { r.skipped.push(p + " (too many files)"); return; }
       if (had && had.length === b.length && g.Zip.crc32(had) === g.Zip.crc32(b)) return;
-      if (had) {   // catch the classic failure: the AI returns only part of a file
+      if (had && e.op !== "binary") {   // catch the classic failure: the AI returns only part of a file
         if (had.length > 400 && b.length < had.length * 0.4) r.warn.push(p + " shrank from " + fmt(had.length) + " to " + fmt(b.length) + " — the AI may have left parts out");
         else if (PLACEHOLDER.test(e.content) && !PLACEHOLDER.test(text(had))) r.warn.push(p + " contains a placeholder such as \"rest unchanged\" — parts may be missing");
       }
@@ -369,6 +380,98 @@
     return s;
   }
 
+  // Every fenced block of a reply as {info, body}. Unclosed blocks are ignored here.
+  function fences(reply) {
+    var L = String(reply || "").split("\n"), out = [], i = 0;
+    while (i < L.length) {
+      var o = L[i].match(/^\s{0,3}(`{3,}|~{3,})\s*(.*)$/);
+      if (!o) { i++; continue; }
+      var fence = o[1], info = o[2].trim(), body = [], closed = false;
+      i++;
+      while (i < L.length) {
+        var c = L[i].match(/^\s{0,3}(`{3,}|~{3,})\s*$/);
+        if (c && c[1].charAt(0) === fence.charAt(0) && c[1].length >= fence.length) { closed = true; i++; break; }
+        body.push(L[i++]);
+      }
+      if (closed) out.push({ info: info, body: body.join("\n") });
+    }
+    return out;
+  }
+  // URLs the AI asked to fetch with a ```web block (max 5, http/https only).
+  function webReqs(reply) {
+    var out = [];
+    fences(reply).forEach(function (f) {
+      if (f.info.toLowerCase() !== "web") return;
+      f.body.split("\n").forEach(function (l) {
+        var u = l.trim();
+        if (/^https?:\/\/\S+$/i.test(u) && out.length < 5 && out.indexOf(u) < 0) out.push(u);
+      });
+    });
+    return out;
+  }
+  // JavaScript sources the AI asked to run with a ```run:js block (max 3).
+  function runReqs(reply) {
+    var out = [];
+    fences(reply).forEach(function (f) {
+      if (/^run(:|\s+)(js|javascript)$/i.test(f.info) && out.length < 3) out.push(f.body);
+    });
+    return out;
+  }
+  // Bash scripts the AI asked to run in the sandbox (```shell blocks, max 3) with their timeout in seconds.
+  function shellReqs(reply) {
+    var out = [];
+    fences(reply).forEach(function (f) {
+      if (f.info.toLowerCase() !== "shell" || out.length >= 3) return;
+      var body = f.body, t = 120, m = body.match(/^\s*#\s*timeout:\s*(\d+)\s*\n/i);
+      if (m) { t = Math.min(300, +m[1]); body = body.slice(m[0].length); }
+      if (body.trim()) out.push({ cmd: body, timeout: t });
+    });
+    return out;
+  }
+  // Project paths the AI asked to copy from the sandbox (```pull blocks, max 10).
+  function pullReqs(reply) {
+    var out = [];
+    fences(reply).forEach(function (f) {
+      if (f.info.toLowerCase() !== "pull") return;
+      f.body.split("\n").forEach(function (l) {
+        var p = clean(l.trim());
+        if (p && out.length < 10 && out.indexOf(p) < 0) out.push(p);
+      });
+    });
+    return out;
+  }
+  // Which project files differ from what the sandbox already has. `synced` maps path -> crc of the last copy.
+  function syncPlan(synced) {
+    var files = {}, del = [], next = new Map(), n = 0;
+    ws.files.forEach(function (b, p) {
+      var c = g.Zip.crc32(b);
+      next.set(p, c);
+      if (synced.get(p) !== c) { files[p] = toB64(b); n++; }
+    });
+    synced.forEach(function (_, p) { if (!ws.files.has(p)) del.push(p); });
+    return { files: files, delete: del, next: next, count: n + del.length };
+  }
+  // Uint8Array -> base64 text
+  function toB64(u8) {
+    var s = "", CH = 0x8000;
+    for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+    return btoa(s);
+  }
+  // Store bytes at a project path (used for files pulled from the sandbox). Returns the cleaned path or null.
+  function putBytes(p, u8) {
+    var c = clean(stripRoot(p));
+    if (!c || u8.length > MAX_PUT) return null;
+    ws.files.set(c, u8);
+    return c;
+  }
+
+  // base64 text -> Uint8Array (whitespace ignored)
+  function b64(s) {
+    var bin = atob(String(s).replace(/\s+/g, "")), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+
   // Files the AI asked for with a ```read block. Only files that exist, are text and are not secrets.
   function readReqs(reply) {
     var out = [], re = /^\s{0,3}(`{3,}|~{3,})\s*read\s*$\n([\s\S]*?)^\s{0,3}\1\s*$/gm, m;
@@ -426,6 +529,8 @@
   g.W = {
     ws: ws, load: load, clear: clear, diff: diff, nChanged: nChanged, entries: entries, outName: outName,
     check: check, report: report, snapshot: snapshot, PROTOCOL: PROTOCOL, readReqs: readReqs, readText: readText, diffText: diffText,
+    shellReqs: shellReqs, pullReqs: pullReqs, syncPlan: syncPlan, toB64: toB64, b64: b64, putBytes: putBytes,
+    webReqs: webReqs, runReqs: runReqs, fences: fences,
     fileInfo: fileInfo, parse: parse, apply: apply, undo: undo, persist: persist, restore: restore, fmt: fmt, size: size, clean: clean
   };
   if (typeof module !== "undefined" && module.exports) module.exports = g.W;

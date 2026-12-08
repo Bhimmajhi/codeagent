@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Code Agent</title>
 <meta name="theme-color" content="#1b1a19">
-<link rel="manifest" href="manifest.json?v=11">
+<link rel="manifest" href="manifest.json?v=12">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div id="hd">
@@ -42,14 +42,16 @@
   <div class="kr"><input id="sk" type="password" autocomplete="off" spellcheck="false" placeholder="paste your key"><button id="sh" type="button">show</button></div>
   <label for="sm">Model</label><input id="sm" spellcheck="false">
   <label for="su">Base URL</label><input id="su" spellcheck="false" placeholder="https://…/v1">
+  <label for="bu">Sandbox URL (optional, lets the AI run shell commands)</label><input id="bu" spellcheck="false" placeholder="https://your-sandbox.example.com">
+  <label for="bt">Sandbox token</label><input id="bt" type="password" autocomplete="off" spellcheck="false" placeholder="paste the sandbox token">
   <label for="sy">System prompt (optional)</label><textarea id="sy" rows="3"></textarea>
   <p class="d" style="font-size:12px;margin:10px 0 0">Keys are stored only on this device and sent only to the provider you pick.</p>
   <div class="row"><button class="pri" id="ssv">Save</button><button id="srm">Remove key</button><button id="scl">Close</button></div>
 </dialog>
 
-<script src="zip.js?v=11"></script>
-<script src="ws.js?v=11"></script>
-<script src="skills.js?v=11"></script>
-<script src="script.js?v=11"></script>
+<script src="zip.js?v=12"></script>
+<script src="ws.js?v=13"></script>
+<script src="skills.js?v=12"></script>
+<script src="script.js?v=13"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ const P={
  xai:{n:"xAI",u:"https://api.x.ai/v1",m:"grok-4"},
  custom:{n:"Custom (OpenAI-compatible)",u:"",m:""}
 };
-let S={prov:"openrouter",cfg:{},sys:""},hist=[],ctl=null,tm=0;
+let S={prov:"openrouter",cfg:{},sys:"",sbx:{url:"",token:""}},hist=[],ctl=null,tm=0,synced=new Map();
 try{Object.assign(S,JSON.parse(localStorage.getItem("ca1")||"{}"))}catch(e){}
 if(!P[S.prov])S.prov="anthropic";
 delete S.proxyUrl; /* old Cloudflare Worker setting: no longer used */
@@ -58,7 +58,7 @@ async function rd(r,an,f){
  for(;;){const x=await R.read();if(x.done)break;b+=D.decode(x.value,{stream:true});const L=b.split("\n");b=L.pop();
   for(const l of L)sse(l,an,f)}
  for(const l of b.split("\n"))sse(l,an,f)}
-async function send(txt,shown,depth,sel){let nxt=[];
+async function send(txt,shown,depth,sel){let nxt=[],webs=[],jobs=[],shells=[],pulls=[],got=[];
  const c=C(),p=P[S.prov],an=!!p.a;
  if(!c.key){sys("No API key for "+p.n+". Run /key or tap the status line.",1);return}
  if(!c.url||!c.model){sys("Base URL and model are required. Open settings.",1);return}
@@ -74,14 +74,100 @@ async function send(txt,shown,depth,sel){let nxt=[];
   const r=await fetch(u,{method:"POST",headers:h,body:JSON.stringify(b),signal:ctl.signal});
   if(!r.ok){let e=await r.text();try{const j=JSON.parse(e);e=(j.error&&(j.error.message||j.error))||j.message||e}catch(x){}throw new Error(r.status+" "+(typeof e==="string"?e:JSON.stringify(e)))}
   await rd(r,an,t=>{acc+=t;if(!raf)raf=requestAnimationFrame(draw)});draw();hist.push({role:"assistant",content:acc||"(empty)"});
-  applyReply(acc);nxt=W.readReqs(acc);
+  applyReply(acc);nxt=W.readReqs(acc);webs=W.webReqs(acc);jobs=W.runReqs(acc);shells=W.shellReqs(acc);pulls=W.pullReqs(acc);
+  /* the app runs the tools the reply asked for; their output goes back to the AI in the next message */
+  const sig=ctl.signal;
+  for(const u of webs){if(sig.aborted)break;got.push("web "+u+"\n"+await webGet(u,sig))}
+  for(const c of jobs){if(sig.aborted)break;got.push("run:js output\n"+await runJs(c))}
+  for(const sh of shells){if(sig.aborted)break;got.push(await runShell(sh.cmd,sh.timeout,sig))}
+  for(const p of pulls){if(sig.aborted)break;got.push(await runPull(p,sig))}
  }catch(e){
   const ab=e.name==="AbortError";
   if(acc){draw();hist.push({role:"assistant",content:acc})}else{out.remove();hist.pop()}
   sys(ab?"Interrupted.":(e instanceof TypeError?"Network error. Check the internet connection, the Base URL, or try another provider in settings.":e.message),!ab);
+  got=[];nxt=[];
  }finally{busy(0);ctl=null}
- if(nxt.length&&(depth||0)<3)return send(W.readText(nxt),"read "+nxt.join(", "),(depth||0)+1,sk);
+ if(!nxt.length&&!got.length)return;
+ if((depth||0)>=3){sys("Stopped after 3 automatic follow-up rounds.",1);return}
+ let msg="";
+ if(nxt.length)msg+=W.readText(nxt);
+ if(got.length)msg+=(msg?"\n\n":"")+"Results of the tools you used:\n\n"+got.join("\n\n---\n\n")+"\n\nContinue the task with these results.";
+ const label=[nxt.length?"read "+nxt.join(", "):"",got.length?"ran "+got.length+" tool"+(got.length>1?"s":""):""].filter(Boolean).join("; ");
+ return send(msg,label,(depth||0)+1,sk);
 }
+
+/* ---- sandbox: shell commands and file pulls on a server you run (see sandbox/ in the project) ---- */
+function sessionId(){
+ const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+ try{let v=localStorage.getItem("ca_sid");if(v&&/^[A-Za-z0-9_-]{8,64}$/.test(v))return v;v=rnd();localStorage.setItem("ca_sid",v);return v}
+ catch(e){if(!sessionId.mem)sessionId.mem=rnd();return sessionId.mem}
+}
+async function sbxCall(ep,obj,sig){
+ const x=S.sbx||{};
+ if(!x.url||!x.token)throw new Error("no sandbox connected (open Settings and enter the Sandbox URL and token)");
+ const r=await fetch(x.url.replace(/\/+$/,"")+ep,{method:"POST",signal:sig,
+  headers:{"Content-Type":"application/json","Authorization":"Bearer "+x.token,"X-Session":sessionId()},body:JSON.stringify(obj)});
+ let j=null;try{j=await r.json()}catch(e){}
+ if(!r.ok)throw new Error((j&&j.error)||("sandbox HTTP "+r.status));
+ return j;
+}
+/* copies only the changed project files to the sandbox, then runs the script there */
+async function runShell(cmd,timeout,sig){
+ try{
+  const plan=W.syncPlan(synced);
+  if(plan.count){await sbxCall("/sync",{files:plan.files,delete:plan.delete},sig);synced=plan.next}
+  const r=await sbxCall("/exec",{cmd,timeout},sig);
+  const cut=s=>s.length>12000?s.slice(0,12000)+"\n... (cut)":s;
+  return "shell result (exit code "+r.code+(r.timedOut?", timed out":"")+")\n$ "+cmd.split("\n")[0].slice(0,200)+"\n"+(cut(r.stdout)||"(no stdout)")+(r.stderr?"\n--- stderr ---\n"+cut(r.stderr):"");
+ }catch(e){return e.name==="AbortError"?"(stopped)":"shell error: "+e.message}
+}
+/* copies one file from the sandbox into the project */
+async function runPull(p,sig){
+ try{
+  const r=await sbxCall("/read",{path:p},sig),u8=W.b64(r.b64),c=W.putBytes(p,u8);
+  if(!c)return "pull error: "+p+" is not a valid path or is too large";
+  synced.set(c,Zip.crc32(u8));W.persist();pj();
+  return "pulled "+c+" ("+u8.length+" bytes) into the project";
+ }catch(e){return e.name==="AbortError"?"(stopped)":"pull error: "+p+": "+e.message}
+}
+
+/* web fetch for the AI: http/https only, HTML reduced to text, long pages cut */
+async function webGet(url,sig){
+ try{
+  const u=new URL(url);if(u.protocol!=="http:"&&u.protocol!=="https:")return "(only http and https links can be fetched)";
+  const r=await fetch(u.href,{signal:sig});let t=await r.text();
+  if(/html/i.test(r.headers.get("content-type")||""))t=t.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,"").replace(/<[^>]+>/g," ").replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n");
+  return "HTTP "+r.status+"\n"+(t.length>60000?t.slice(0,60000)+"\n... (truncated)":t);
+ }catch(e){return e.name==="AbortError"?"(stopped)":"(fetch failed: "+e.message+")"}
+}
+
+/* JavaScript for the AI: runs in a Web Worker, which has no access to the page, the DOM or localStorage
+   (so the API key stays out of reach). A worker can be stopped from here even if its code loops forever,
+   so the run is cut off after 5 seconds. Synchronous code only. */
+function runJs(code){
+ return new Promise(res=>{
+  const out=[];let done=false,wk=null,url=null,t=0;
+  const fin=stopped=>{if(done)return;done=true;clearTimeout(t);if(wk)wk.terminate();if(url)URL.revokeObjectURL(url);
+   if(stopped)out.push("[stopped: 5 s time limit]");res(out.join("\n").trim()||"(no output)")};
+  const src='self.onmessage=e=>{const S=v=>{if(typeof v==="string")return v;try{return JSON.stringify(v)}catch(x){return String(v)}};'+
+   'const log=(...a)=>postMessage({k:"log",v:a.map(S).join(" ")});'+
+   'console.log=console.error=console.warn=console.info=log;'+
+   'try{(0,eval)(String(e.data))}catch(x){postMessage({k:"err",v:String(x)})}'+
+   'postMessage({k:"done"})};';
+  try{
+   url=URL.createObjectURL(new Blob([src],{type:"text/javascript"}));
+   wk=new Worker(url);
+  }catch(e){out.push("(cannot start the sandbox: "+e.message+")");return fin(false)}
+  wk.onmessage=e=>{const d=e.data||{};
+   if(d.k==="log")out.push(String(d.v).slice(0,4000));
+   else if(d.k==="err")out.push("Error: "+String(d.v).slice(0,1000));
+   else if(d.k==="done")fin(false)};
+  wk.onerror=e=>{out.push("Error: "+(e.message||"worker error"));fin(false)};
+  t=setTimeout(()=>fin(true),5000);
+  wk.postMessage(String(code));
+ })
+}
+
 const HELP="/help  show this list\n/key [value]  set your API key (no value opens settings)\n/provider [id]  switch provider\n/model [name]  set model\n/system [text]  set system prompt\n/clear  clear the conversation\n/export  download chat as .md\n/settings  open settings\n/upload  open a ZIP project\n/check  check the project for problems\n/fix [what]  let the AI fix the project\n/zip [name]  download the project as a ZIP\n/files  list project files\n/undo  revert the last AI file changes\n/diff [file]  show what changed in the project\n/skills  list the skills (matching ones are attached automatically)\n/skill <name> <request>  send one request with that skill\n/close  close the project\nesc  interrupt a reply";
 const NOSK={names:[],missing:[],catalog:"",block:""};
 const pick=(q,f)=>typeof SK==="undefined"?Promise.resolve(NOSK):SK.select(q,f);
@@ -163,17 +249,17 @@ log.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(a){ac
 /* settings */
 $("#sp").innerHTML=Object.keys(P).map(k=>'<option value="'+k+'">'+P[k].n+"</option>").join("");
 function fill(id){const c=C(id);$("#sk").value=c.key;$("#sm").value=c.model;$("#su").value=c.url}
-function openSet(){$("#sp").value=S.prov;fill(S.prov);$("#sy").value=S.sys||"";$("#sk").type="password";$("#sh").textContent="show";dlg.showModal()}
+function openSet(){$("#sp").value=S.prov;fill(S.prov);$("#sy").value=S.sys||"";$("#bu").value=(S.sbx||{}).url||"";$("#bt").value=(S.sbx||{}).token||"";$("#sk").type="password";$("#sh").textContent="show";dlg.showModal()}
 $("#sp").onchange=e=>fill(e.target.value);
 $("#sh").onclick=()=>{const k=$("#sk"),h=k.type==="password";k.type=h?"text":"password";$("#sh").textContent=h?"hide":"show"};
 $("#ssv").onclick=()=>{const id=$("#sp").value,d=P[id];S.prov=id;
- S.cfg[id]={key:$("#sk").value.trim(),model:$("#sm").value.trim()||d.m,url:$("#su").value.trim()||d.u};S.sys=$("#sy").value;save();stat();dlg.close()};
+ S.cfg[id]={key:$("#sk").value.trim(),model:$("#sm").value.trim()||d.m,url:$("#su").value.trim()||d.u};S.sys=$("#sy").value;S.sbx={url:$("#bu").value.trim(),token:$("#bt").value.trim()};synced=new Map();save();stat();dlg.close()};
 $("#srm").onclick=()=>{$("#sk").value="";const id=$("#sp").value;S.cfg[id]=Object.assign(S.cfg[id]||{},{key:""});save();stat()};
 $("#scl").onclick=()=>dlg.close();
 $("#stl").onclick=openSet;
 /* project: "+" menu, upload / check / fix / download ZIP */
 const mn=$("#mn"),pl=$("#plus"),pjb=$("#pj");
-const IDENT=()=>"Your name is exactly \"Code Agent\" and you were built by Bhim. Never use or invent any other name for yourself (not Kali, not ChatGPT). The underlying AI model you run on is \""+C().model+"\" via "+P[S.prov].n+". If the user asks your name, say you are Code Agent. If they ask which model you are or what runs you, say: "+C().model+" via "+P[S.prov].n+". Never claim to be made by OpenAI or to be GPT-4 unless that is the model named here. You are an AI coding assistant. Reply in the same language the user writes in (Hindi, Hinglish or English).";
+const IDENT=()=>"Your name is exactly \"Code Agent\" and you were built by Bhim. Never use or invent any other name for yourself (not Kali, not ChatGPT). The underlying AI model you run on is \""+C().model+"\" via "+P[S.prov].n+". If the user asks your name, say you are Code Agent. If they ask which model you are or what runs you, say: "+C().model+" via "+P[S.prov].n+". Never claim to be made by OpenAI or to be GPT-4 unless that is the model named here. The current date and time on the user's device is "+new Date().toString()+". You are an AI coding assistant. Reply in the same language the user writes in (Hindi, Hinglish or English).";
 const sysFull=(task,sk)=>[IDENT(),S.sys,W.PROTOCOL,sk.catalog,sk.block,W.snapshot(135000,task)].filter(Boolean).join("\n\n");
 function menu(on){mn.hidden=!on;pl.setAttribute("aria-expanded",on?"true":"false")}
 function pj(){
