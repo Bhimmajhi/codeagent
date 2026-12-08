@@ -1,0 +1,18 @@
+{
+  "appId": "com.bhim.codeagent",
+  "appName": "Code Agent",
+  "webDir": "www",
+  "backgroundColor": "#1b1a19",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  },
+  "android": {
+    "backgroundColor": "#1b1a19"
+  },
+  "ios": {
+    "backgroundColor": "#1b1a19",
+    "contentInset": "always"
+  }
+}

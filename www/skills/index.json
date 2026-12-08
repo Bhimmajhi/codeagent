@@ -1,0 +1,388 @@
+{
+ "version": 11,
+ "skills": [
+  {
+   "name": "academy-guide",
+   "dir": "academy-guide",
+   "summary": "Suggests matching Claude Academy courses or tutorials when a user asks how to use Claude or a Claude feature.",
+   "auto": false,
+   "triggers": [
+    "claude academy",
+    "academy course",
+    "learn to use claude",
+    "getting started with claude"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "algorithmic-art",
+   "dir": "algorithmic-art",
+   "summary": "Generative art with p5.js: seeded randomness, flow fields, particle systems and interactive parameters.",
+   "auto": true,
+   "triggers": [
+    "algorithmic art",
+    "generative art",
+    "p5",
+    "p5js",
+    "p5 js",
+    "flow field",
+    "particle system",
+    "seeded random",
+    "generative"
+   ],
+   "files": [
+    "SKILL.md",
+    "templates/generator_template.js",
+    "templates/viewer.html"
+   ]
+  },
+  {
+   "name": "brand-guidelines",
+   "dir": "brand-guidelines",
+   "summary": "Applies Anthropic's brand colors and typography to artifacts that should follow brand style.",
+   "auto": true,
+   "triggers": [
+    "brand",
+    "branding",
+    "brand guideline",
+    "brand color",
+    "brand style"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "canvas-design",
+   "dir": "canvas-design",
+   "summary": "Original static visual designs such as posters, flyers and art pieces, built from a design philosophy.",
+   "auto": true,
+   "triggers": [
+    "poster",
+    "flyer",
+    "canvas design",
+    "visual art",
+    "art piece",
+    "banner design",
+    "artwork"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "claude-api",
+   "dir": "claude-api",
+   "summary": "Claude / Anthropic API and SDK reference: models, parameters, streaming, tool use, caching, batch and migration.",
+   "auto": true,
+   "triggers": [
+    "anthropic",
+    "anthropic sdk",
+    "anthropic api",
+    "claude api",
+    "claude sdk",
+    "@anthropic-ai",
+    "prompt caching",
+    "tool use",
+    "batch api",
+    "managed agent",
+    "llm"
+   ],
+   "files": [
+    "SKILL.md",
+    "shared/models.md",
+    "shared/error-codes.md",
+    "shared/prompt-caching.md",
+    "shared/tool-use-concepts.md",
+    "shared/cost-optimization.md",
+    "python/claude-api/README.md",
+    "typescript/claude-api/README.md",
+    "go/claude-api/README.md",
+    "java/claude-api/README.md",
+    "csharp/claude-api/README.md",
+    "php/claude-api/README.md",
+    "ruby/claude-api/README.md",
+    "curl/examples.md"
+   ]
+  },
+  {
+   "name": "discernment-nudge",
+   "dir": "discernment-nudge",
+   "summary": "After a substantive answer, adds 2-3 short follow-up questions that help the user check facts and assumptions.",
+   "auto": false,
+   "triggers": [],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "doc-coauthoring",
+   "dir": "doc-coauthoring",
+   "summary": "Structured workflow for co-writing docs, proposals, technical specs and decision docs through iteration.",
+   "auto": true,
+   "triggers": [
+    "co author",
+    "coauthor",
+    "co authoring",
+    "technical spec",
+    "design doc",
+    "decision doc",
+    "write documentation",
+    "proposal",
+    "rfc"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "docx",
+   "dir": "docx",
+   "summary": "Create, read and edit Word (.docx and .dotx) files, including tracked changes, comments and templates.",
+   "auto": true,
+   "triggers": [
+    "docx",
+    "dotx",
+    "word doc",
+    "word document",
+    "word file",
+    "microsoft word",
+    "tracked change",
+    "letterhead"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "frontend-design",
+   "dir": "frontend-design",
+   "summary": "Distinctive, intentional UI and frontend design: aesthetic direction, typography, layout and styling choices.",
+   "auto": true,
+   "triggers": [
+    "frontend",
+    "front end",
+    "landing page",
+    "website design",
+    "web design",
+    "ui design",
+    "user interface design",
+    "visual design",
+    "aesthetic"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "internal-comms",
+   "dir": "internal-comms",
+   "summary": "Internal communications in company formats: status reports, leadership and 3P updates, newsletters, FAQs, incident reports.",
+   "auto": true,
+   "triggers": [
+    "internal comm",
+    "internal communication",
+    "status report",
+    "leadership update",
+    "3p update",
+    "company newsletter",
+    "newsletter",
+    "incident report",
+    "project update",
+    "faq"
+   ],
+   "files": [
+    "SKILL.md",
+    "examples/3p-updates.md",
+    "examples/company-newsletter.md",
+    "examples/faq-answers.md",
+    "examples/general-comms.md"
+   ]
+  },
+  {
+   "name": "mcp-builder",
+   "dir": "mcp-builder",
+   "summary": "Build MCP (Model Context Protocol) servers in Python (FastMCP) or Node/TypeScript that expose APIs as tools.",
+   "auto": true,
+   "triggers": [
+    "mcp",
+    "mcp server",
+    "model context protocol",
+    "fastmcp",
+    "mcp tool"
+   ],
+   "files": [
+    "SKILL.md",
+    "reference/evaluation.md",
+    "reference/mcp_best_practices.md",
+    "reference/node_mcp_server.md",
+    "reference/node_mcp_server_v2.md",
+    "reference/python_mcp_server.md"
+   ]
+  },
+  {
+   "name": "pdf",
+   "dir": "pdf",
+   "summary": "Read, extract, create, merge, split, rotate, watermark, fill and OCR PDF files.",
+   "auto": true,
+   "triggers": [
+    "pdf",
+    "fillable form",
+    "pdf form",
+    "merge pdf",
+    "split pdf",
+    "watermark",
+    "ocr"
+   ],
+   "files": [
+    "SKILL.md",
+    "FORMS.md",
+    "REFERENCE.md"
+   ]
+  },
+  {
+   "name": "pptx",
+   "dir": "pptx",
+   "summary": "Create, read and edit PowerPoint (.pptx) decks, slides, templates, layouts and speaker notes.",
+   "auto": true,
+   "triggers": [
+    "pptx",
+    "potx",
+    "powerpoint",
+    "power point",
+    "ppt",
+    "slide",
+    "slide deck",
+    "presentation",
+    "deck",
+    "speaker note",
+    "pitch deck"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "skill-creator",
+   "dir": "skill-creator",
+   "summary": "Create, improve and test skills (SKILL.md files), including evals and description tuning.",
+   "auto": true,
+   "triggers": [
+    "create a skill",
+    "new skill",
+    "write a skill",
+    "skill md",
+    "skill creator",
+    "improve a skill",
+    "optimize a skill",
+    "skill description",
+    "agent skill"
+   ],
+   "files": [
+    "SKILL.md",
+    "references/schemas.md",
+    "agents/analyzer.md",
+    "agents/comparator.md",
+    "agents/grader.md"
+   ]
+  },
+  {
+   "name": "slack-gif-creator",
+   "dir": "slack-gif-creator",
+   "summary": "Animated GIFs for Slack: size and frame limits, validation helpers, the GIF builder code and animation ideas.",
+   "auto": true,
+   "triggers": [
+    "gif",
+    "animated gif",
+    "slack gif",
+    "slack emoji"
+   ],
+   "files": [
+    "SKILL.md",
+    "core/easing.py",
+    "core/frame_composer.py",
+    "core/gif_builder.py",
+    "core/validators.py"
+   ]
+  },
+  {
+   "name": "theme-factory",
+   "dir": "theme-factory",
+   "summary": "Style slides, docs or pages with one of 10 preset themes (colors and fonts), or create a new theme.",
+   "auto": true,
+   "triggers": [
+    "theme factory",
+    "apply theme",
+    "preset theme",
+    "theme preset",
+    "color theme",
+    "font pairing",
+    "color palette"
+   ],
+   "files": [
+    "SKILL.md",
+    "themes/arctic-frost.md",
+    "themes/botanical-garden.md",
+    "themes/desert-rose.md",
+    "themes/forest-canopy.md",
+    "themes/golden-hour.md",
+    "themes/midnight-galaxy.md",
+    "themes/modern-minimalist.md",
+    "themes/ocean-depths.md",
+    "themes/sunset-boulevard.md",
+    "themes/tech-innovation.md"
+   ]
+  },
+  {
+   "name": "web-artifacts-builder",
+   "dir": "web-artifacts-builder",
+   "summary": "Multi-component React, Tailwind and shadcn/ui artifacts for complex apps that need state or routing.",
+   "auto": true,
+   "triggers": [
+    "shadcn",
+    "shadcn ui",
+    "react artifact",
+    "claude artifact"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "webapp-testing",
+   "dir": "webapp-testing",
+   "summary": "Test local web apps with Playwright: UI behavior, screenshots, browser console logs and element discovery.",
+   "auto": true,
+   "triggers": [
+    "playwright",
+    "webapp testing",
+    "web app test",
+    "test web app",
+    "e2e",
+    "end to end test",
+    "browser test"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "xlsx",
+   "dir": "xlsx",
+   "summary": "Create, read, edit and fix spreadsheets (.xlsx, .xlsm, .csv, .tsv): formulas, formatting, charts and data cleaning.",
+   "auto": true,
+   "triggers": [
+    "xlsx",
+    "xlsm",
+    "excel",
+    "spreadsheet",
+    "workbook"
+   ],
+   "files": [
+    "SKILL.md"
+   ]
+  }
+ ]
+}
